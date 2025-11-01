@@ -1,0 +1,1407 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Dashboard Habilidades para la Vida - ESO</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: linear-gradient(135deg, #ff9a56 0%, #ff6b35 100%); padding: 20px; }
+.container { max-width: 1400px; margin: 0 auto; background: white; border-radius: 15px; box-shadow: 0 10px 40px rgba(0,0,0,0.2); }
+.header { background: linear-gradient(135deg, #ff6b35 0%, #f7931e 100%); color: white; padding: 30px; border-radius: 15px 15px 0 0; text-align: center; }
+.header h1 { font-size: 2.5em; margin-bottom: 10px; }
+.header p { font-size: 1.2em; opacity: 0.9; }
+.tabs { display: flex; background: #333; border-bottom: 3px solid #ff6b35; flex-wrap: wrap; }
+.tab { flex: 1; padding: 15px 20px; background: #444; color: white; border: none; cursor: pointer; font-size: 16px; transition: all 0.3s; min-width: 120px; text-align: center; }
+.tab:hover { background: #555; }
+.tab.active { background: #ff6b35; font-weight: bold; }
+.tab-content { display: none; padding: 40px; }
+.tab-content.active { display: block; }
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 30px; }
+.stat-card { background: linear-gradient(135deg, #ff6b35 0%, #f7931e 100%); color: white; padding: 25px; border-radius: 10px; text-align: center; box-shadow: 0 4px 15px rgba(255,107,53,0.3); }
+.stat-card h3 { font-size: 1.1em; margin-bottom: 10px; opacity: 0.9; }
+.stat-card p { font-size: 2em; font-weight: bold; }
+.chart-container { background: #f9f9f9; padding: 30px; border-radius: 10px; margin: 20px 0; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+.chart-wrapper { max-width: 600px; margin: 0 auto; }
+.curso-selector { margin: 20px 0; }
+.curso-selector select { padding: 12px 20px; font-size: 16px; border: 2px solid #ff6b35; border-radius: 8px; background: white; cursor: pointer; }
+.curso-content { display: none; }
+.curso-content.active { display: block; }
+.dimension-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 15px; margin: 20px 0; }
+.dimension-item { background: #f5f5f5; padding: 20px; border-radius: 8px; border-left: 5px solid #ff6b35; }
+.dimension-item h4 { color: #ff6b35; margin-bottom: 10px; }
+.dimension-item .score { font-size: 2em; font-weight: bold; color: #333; }
+.commentary-section { background: #fff3e0; padding: 25px; border-radius: 10px; margin: 30px 0; border: 2px solid #ff6b35; }
+.commentary-section h3 { color: #ff6b35; margin-bottom: 20px; }
+.commentary-section label { display: block; margin: 15px 0 5px; font-weight: bold; color: #333; }
+.commentary-section select, .commentary-section textarea { width: 100%; padding: 12px; border: 2px solid #ddd; border-radius: 8px; font-size: 14px; font-family: inherit; }
+.commentary-section textarea { min-height: 120px; resize: vertical; }
+.commentary-section button { background: #4CAF50; color: white; padding: 12px 30px; border: none; border-radius: 8px; font-size: 16px; cursor: pointer; margin-top: 15px; transition: all 0.3s; }
+.commentary-section button:hover { background: #45a049; transform: translateY(-2px); }
+.btn-delete { background: #f44336 !important; margin-left: 10px; }
+.btn-delete:hover { background: #da190b !important; }
+.comments-list { margin-top: 20px; }
+.comment-item { background: white; padding: 20px; border-radius: 8px; margin: 15px 0; border-left: 4px solid #ff6b35; cursor: pointer; transition: all 0.3s; position: relative; }
+.comment-item:hover { background: #fff3e0; }
+.comment-item.selected { border: 3px solid #ff6b35; background: #fff3e0; }
+.comment-item .role { font-weight: bold; color: #ff6b35; margin-bottom: 5px; }
+.comment-item .timestamp { font-size: 0.85em; color: #666; margin-bottom: 10px; }
+.comment-item .text { color: #333; line-height: 1.6; }
+.comment-item .sync-indicator { position: absolute; top: 10px; right: 10px; width: 8px; height: 8px; border-radius: 50%; background: #4CAF50; opacity: 0.8; }
+.comment-item.local-only .sync-indicator { background: #FFC107; }
+.explicacion-text { background: #f9f9f9; padding: 25px; border-radius: 10px; margin: 15px 0; line-height: 1.8; }
+.resumen-section { background: #f9f9f9; padding: 30px; border-radius: 10px; margin: 20px 0; line-height: 1.8; }
+
+/* === Estado de sincronización === */
+.sync-status { 
+  position: fixed; 
+  bottom: 20px; 
+  right: 20px; 
+  background: white; 
+  padding: 10px 15px; 
+  border-radius: 8px; 
+  box-shadow: 0 2px 10px rgba(0,0,0,0.2); 
+  font-size: 12px; 
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: all 0.3s;
+}
+.sync-status.syncing { background: #FFF3CD; color: #856404; }
+.sync-status.synced { background: #D4EDDA; color: #155724; }
+.sync-status.error { background: #F8D7DA; color: #721C24; }
+.sync-status .spinner {
+  width: 12px;
+  height: 12px;
+  border: 2px solid #ddd;
+  border-top-color: #333;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* === Mejora de legibilidad para texto largo === */
+.explicacion-text, .resumen-section {
+  background: #fffdf8;
+  padding: 28px;
+  border-radius: 12px;
+  font-size: 1.05em;
+  line-height: 1.9;
+  color: #333;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+}
+.explicacion-text h3, .resumen-section h3 {
+  color: #ff6b35;
+}
+@media print {
+  body { background: white; }
+  .tabs, .header, #btnPdfResumen, .sync-status { display: none !important; }
+  #resumen { display: block !important; }
+  .container { box-shadow: none; }
+}
+/* Comentarios clonados */
+.comment-clone .btn-save { background: #4CAF50; color: #fff; padding: 10px 16px; border:none; border-radius:8px; cursor:pointer; margin-top:10px; }
+.comment-clone .btn-delete { background: #f44336; color: #fff; padding: 10px 16px; border:none; border-radius:8px; cursor:pointer; margin-top:10px; margin-left: 8px; }
+.comment-clone .comment-text { min-height: 100px; }
+
+/* === Ajustes: una caja de roles y una de comentarios por pestaña === */
+.roles-section {
+  background: #fffef9;
+  padding: 16px;
+  border-radius: 12px;
+  margin-top: 16px;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+}
+.roles-section h3 { color:#ff6b35; margin-top:0; }
+.comment-single .btn-save { background: #4CAF50; color: #fff; padding: 10px 16px; border:none; border-radius:8px; cursor:pointer; margin-top:10px; }
+.comment-single .btn-delete { background: #f44336; color: #fff; padding: 10px 16px; border:none; border-radius:8px; cursor:pointer; margin-top:10px; margin-left: 8px; }
+.comment-single .comment-text { min-height: 100px; }
+.comment-single .comments-list .comment-item.selected { outline: 2px solid #ff6b35; border-radius: 8px; }
+
+/* === Tamaño grande para imágenes de 'Diferencias por Sexo' (solo en pestaña SEXO) === */
+#sexo .chart-wrapper { max-width: 1600px !important; width: 100% !important; }
+#sexo img.sexo-embed {
+  width: 100% !important;
+  height: auto !important;
+  display: block;
+  margin: 0 auto;
+  border-radius: 12px;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+}
+
+/* === PASTELES POR CURSO (scope: #cursos) === */
+#cursos #bloque-pies-por-curso .dimension-list.pie-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(420px, 1fr));
+  gap: 22px;
+}
+#cursos #bloque-pies-por-curso .pie-card {
+  background: #fff;
+  border-radius: 12px;
+  padding: 12px;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+}
+#cursos #bloque-pies-por-curso .pie-embed {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 10px;
+}
+@media (max-width: 980px) {
+  #cursos #bloque-pies-por-curso .dimension-list.pie-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* === Tabla de estadísticos en pestaña Muestra === */
+#muestra .stats-table { overflow:auto; border-radius:12px; background:#fff; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+#muestra .stats-table table { width:100%; border-collapse:collapse; font-size: 14px; }
+#muestra .stats-table thead th { position: sticky; top: 0; background:#ffeddc; color:#333; padding:10px; text-align:center; }
+#muestra .stats-table tbody td { padding:8px 10px; text-align:center; border-top:1px solid #f2f2f2; }
+#muestra .stats-table tbody tr:nth-child(odd) { background:#fffaf4; }
+#muestra .btn-download-csv { display:inline-block; padding:8px 14px; border-radius:10px; background:#2e7d32; color:#fff; text-decoration:none; }
+#muestra .btn-download-csv:hover { filter:brightness(0.95); }
+
+/* === Feed de comentarios sincronizados === */
+.comentarios-feed { display: grid; gap: 12px; margin-top: 20px; }
+.comentario-item { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 12px; }
+.comentario-item .meta { font-size: 12px; opacity: .8; display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.comentario-item .meta-chip { background: #f3f4f6; border-radius: 999px; padding: 2px 8px; }
+.comentario-item .meta-time { margin-left: auto; }
+.comentario-item .texto { margin: 0; white-space: pre-wrap; }
+.comentarios-loading, .comentarios-error, .comentarios-empty { padding: 8px; opacity: .7; }
+
+/* === Indicador de conexión === */
+.connection-badge {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: 12px;
+  font-size: 11px;
+  margin-left: 10px;
+  background: #4CAF50;  /* Verde para sincronización activa */
+  color: white;
+}
+
+/* === Botón exportar comentarios === */
+.header button:hover {
+  background: #45a049 !important;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+}
+</style>
+</head>
+<body>
+
+<!-- Indicador de sincronización -->
+<div class="sync-status" id="syncStatus">
+  <span class="spinner"></span>
+  <span id="syncStatusText">Conectando...</span>
+</div>
+
+<div class="container">
+<div class="header">
+<h1>Dashboard Habilidades para la Vida <span class="connection-badge">✅ Sincronizado con Sheets</span></h1>
+<p>Análisis Integral - Educación Secundaria Obligatoria</p>
+<button onclick="exportarComentariosAWord()" style="background: #4CAF50; color: white; padding: 12px 24px; border: none; border-radius: 8px; font-size: 16px; cursor: pointer; margin-top: 15px; transition: all 0.3s;">
+📥 Exportar Todos los Comentarios a Word
+</button>
+</div>
+
+<div class="tabs">
+<button class="tab active" onclick="openTab(event, 'general')">Análisis General</button>
+<button class="tab" onclick="openTab(event, 'cursos')">Por Curso</button>
+<button class="tab" onclick="openTab(event, 'fortalezas')">Fortalezas</button>
+<button class="tab" onclick="openTab(event, 'riesgos')">Áreas de Mejora</button>
+<button class="tab" onclick="openTab(event, 'explicacion')">Explicación</button>
+<button class="tab" onclick="openTab(event, 'resumen')">Resumen</button>
+<button class="tab" onclick="openTab(event, 'comentarios')">📝 Comentarios</button>
+<button class="tab" onclick="openTab(event, 'muestra')">Muestra</button>
+<button class="tab" onclick="openTab(event, 'sexo')">Diferencias por Sexo</button>
+</div>
+
+<!-- ANÁLISIS GENERAL -->
+<div class="tab-content active" id="general">
+<h2>Análisis General - Todos los Cursos</h2>
+<div class="stats-grid">
+<div class="stat-card"><h3>Total Participantes</h3><p>52</p></div>
+<div class="stat-card"><h3>Cursos Analizados</h3><p>1º - 4º ESO</p></div>
+<div class="stat-card"><h3>Dimensiones Evaluadas</h3><p>10</p></div>
+<div class="stat-card"><h3>Promedio General</h3><p>3.39</p></div>
+</div>
+<div class="chart-container">
+<h3 style="text-align: center; color: #ff6b35; margin-bottom: 20px;">Distribución por Dimensiones</h3>
+<div class="chart-wrapper"><canvas id="chartGeneral"></canvas></div>
+</div>
+
+<!-- Caja de comentarios para General -->
+<div class="commentary-section comment-single" data-storage-key="comments-general">
+<h3>📝 Añadir Comentario - Análisis General</h3>
+<label style="display: block; margin: 15px 0 5px; font-weight: bold; color: #333;">Seleccione su función o rol:</label>
+<select class="role-selector" style="width: 100%; padding: 12px; border: 2px solid #ddd; border-radius: 8px; font-size: 14px; margin-bottom: 15px;">
+<option value="">-- Seleccione una opción --</option>
+<option value="TÉCNICO PROMOCIÓN SALUD">TÉCNICO PROMOCIÓN SALUD</option>
+<option value="TÉCNICO PARTICIPACIÓN CIUDADANA E IGUALDAD">TÉCNICO PARTICIPACIÓN CIUDADANA E IGUALDAD</option>
+<option value="TÉCNICO SERVICIOS SOCIALES">TÉCNICO SERVICIOS SOCIALES</option>
+<option value="PROFESORADO 1º ESO">PROFESORADO 1º ESO</option>
+<option value="PROFESORADO 2º ESO">PROFESORADO 2º ESO</option>
+<option value="PROFESORADO 3º ESO">PROFESORADO 3º ESO</option>
+<option value="PROFESORADO 4º ESO">PROFESORADO 4º ESO</option>
+<option value="EDUCADORA FAMILIAR">EDUCADORA FAMILIAR</option>
+<option value="TRABAJADORA SOCIAL EQ. FAMILIAS">TRABAJADORA SOCIAL EQ. FAMILIAS</option>
+<option value="PSICÓLOGA EQ. FAMILIA">PSICÓLOGA EQ. FAMILIA</option>
+<option value="PEDAGOGO EQ. FARO">PEDAGOGO EQ. FARO</option>
+<option value="PSICÓLOGA EQ FARO">PSICÓLOGA EQ FARO</option>
+<option value="TRABAJADORA SOCIAL EQ FARO">TRABAJADORA SOCIAL EQ FARO</option>
+<option value="MIEMBRO DE LA MESA SALUD">MIEMBRO DE LA MESA SALUD</option>
+<option value="OTRO">OTRO (especificar en el comentario)</option>
+</select>
+<textarea class="comment-text" placeholder="Escribe tu comentario sobre el análisis general..."></textarea>
+<button class="btn-save">💾 Guardar Comentario</button>
+<button class="btn-delete">🗑️ Eliminar Seleccionado</button>
+<div class="comments-list"></div>
+</div>
+</div>
+
+<!-- POR CURSO -->
+<div class="tab-content" id="cursos">
+<h2>Análisis por Curso</h2>
+<div class="curso-selector">
+<label for="curso-select" style="font-weight: bold; margin-right: 10px;">Seleccionar Curso:</label>
+<select id="curso-select" onchange="cambiarCurso(this.value)">
+<option value="E12">1º ESO</option>
+<option value="E13">2º ESO</option>
+<option value="E14">3º ESO</option>
+<option value="E15">4º ESO</option>
+</select>
+</div>
+<div class="curso-content active" id="curso-E12">
+<div class="chart-container">
+<h3 style="text-align: center; color: #ff6b35; margin-bottom: 20px;">1º ESO</h3>
+<div class="chart-wrapper"><canvas id="chartE12"></canvas></div>
+</div>
+</div>
+<div class="curso-content" id="curso-E13">
+<div class="chart-container">
+<h3 style="text-align: center; color: #ff6b35; margin-bottom: 20px;">2º ESO</h3>
+<div class="chart-wrapper"><canvas id="chartE13"></canvas></div>
+</div>
+</div>
+<div class="curso-content" id="curso-E14">
+<div class="chart-container">
+<h3 style="text-align: center; color: #ff6b35; margin-bottom: 20px;">3º ESO</h3>
+<div class="chart-wrapper"><canvas id="chartE14"></canvas></div>
+</div>
+</div>
+<div class="curso-content" id="curso-E15">
+<div class="chart-container">
+<h3 style="text-align: center; color: #ff6b35; margin-bottom: 20px;">4º ESO</h3>
+<div class="chart-wrapper"><canvas id="chartE15"></canvas></div>
+</div>
+</div>
+
+<!-- Caja de comentarios para Cursos -->
+<div class="commentary-section comment-single" data-storage-key="comments-cursos">
+<h3>📝 Añadir Comentario - Por Curso</h3>
+<label style="display: block; margin: 15px 0 5px; font-weight: bold; color: #333;">Seleccione su función o rol:</label>
+<select class="role-selector" style="width: 100%; padding: 12px; border: 2px solid #ddd; border-radius: 8px; font-size: 14px; margin-bottom: 15px;">
+<option value="">-- Seleccione una opción --</option>
+<option value="TÉCNICO PROMOCIÓN SALUD">TÉCNICO PROMOCIÓN SALUD</option>
+<option value="TÉCNICO PARTICIPACIÓN CIUDADANA E IGUALDAD">TÉCNICO PARTICIPACIÓN CIUDADANA E IGUALDAD</option>
+<option value="TÉCNICO SERVICIOS SOCIALES">TÉCNICO SERVICIOS SOCIALES</option>
+<option value="PROFESORADO 1º ESO">PROFESORADO 1º ESO</option>
+<option value="PROFESORADO 2º ESO">PROFESORADO 2º ESO</option>
+<option value="PROFESORADO 3º ESO">PROFESORADO 3º ESO</option>
+<option value="PROFESORADO 4º ESO">PROFESORADO 4º ESO</option>
+<option value="EDUCADORA FAMILIAR">EDUCADORA FAMILIAR</option>
+<option value="TRABAJADORA SOCIAL EQ. FAMILIAS">TRABAJADORA SOCIAL EQ. FAMILIAS</option>
+<option value="PSICÓLOGA EQ. FAMILIA">PSICÓLOGA EQ. FAMILIA</option>
+<option value="PEDAGOGO EQ. FARO">PEDAGOGO EQ. FARO</option>
+<option value="PSICÓLOGA EQ FARO">PSICÓLOGA EQ FARO</option>
+<option value="TRABAJADORA SOCIAL EQ FARO">TRABAJADORA SOCIAL EQ FARO</option>
+<option value="MIEMBRO DE LA MESA SALUD">MIEMBRO DE LA MESA SALUD</option>
+<option value="OTRO">OTRO (especificar en el comentario)</option>
+</select>
+<textarea class="comment-text" placeholder="Escribe tu comentario sobre los cursos..."></textarea>
+<button class="btn-save">💾 Guardar Comentario</button>
+<button class="btn-delete">🗑️ Eliminar Seleccionado</button>
+<div class="comments-list"></div>
+</div>
+</div>
+
+<!-- FORTALEZAS -->
+<div class="tab-content" id="fortalezas">
+<h2>Fortalezas Identificadas</h2>
+<div class="dimension-list">
+<div class="dimension-item">
+<h4>Empatía</h4>
+<div class="score">3.58</div>
+</div>
+<div class="dimension-item">
+<h4>Autoconocimiento</h4>
+<div class="score">3.55</div>
+</div>
+<div class="dimension-item">
+<h4>Relaciones Interpersonales</h4>
+<div class="score">3.41</div>
+</div>
+</div>
+<div class="chart-container">
+<h3 style="text-align: center; color: #ff6b35; margin-bottom: 20px;">Top 3 Fortalezas</h3>
+<div class="chart-wrapper"><canvas id="chartFortalezas"></canvas></div>
+</div>
+
+<!-- Caja de comentarios para Fortalezas -->
+<div class="commentary-section comment-single" data-storage-key="comments-fortalezas">
+<h3>📝 Añadir Comentario - Fortalezas</h3>
+<label style="display: block; margin: 15px 0 5px; font-weight: bold; color: #333;">Seleccione su función o rol:</label>
+<select class="role-selector" style="width: 100%; padding: 12px; border: 2px solid #ddd; border-radius: 8px; font-size: 14px; margin-bottom: 15px;">
+<option value="">-- Seleccione una opción --</option>
+<option value="TÉCNICO PROMOCIÓN SALUD">TÉCNICO PROMOCIÓN SALUD</option>
+<option value="TÉCNICO PARTICIPACIÓN CIUDADANA E IGUALDAD">TÉCNICO PARTICIPACIÓN CIUDADANA E IGUALDAD</option>
+<option value="TÉCNICO SERVICIOS SOCIALES">TÉCNICO SERVICIOS SOCIALES</option>
+<option value="PROFESORADO 1º ESO">PROFESORADO 1º ESO</option>
+<option value="PROFESORADO 2º ESO">PROFESORADO 2º ESO</option>
+<option value="PROFESORADO 3º ESO">PROFESORADO 3º ESO</option>
+<option value="PROFESORADO 4º ESO">PROFESORADO 4º ESO</option>
+<option value="EDUCADORA FAMILIAR">EDUCADORA FAMILIAR</option>
+<option value="TRABAJADORA SOCIAL EQ. FAMILIAS">TRABAJADORA SOCIAL EQ. FAMILIAS</option>
+<option value="PSICÓLOGA EQ. FAMILIA">PSICÓLOGA EQ. FAMILIA</option>
+<option value="PEDAGOGO EQ. FARO">PEDAGOGO EQ. FARO</option>
+<option value="PSICÓLOGA EQ FARO">PSICÓLOGA EQ FARO</option>
+<option value="TRABAJADORA SOCIAL EQ FARO">TRABAJADORA SOCIAL EQ FARO</option>
+<option value="MIEMBRO DE LA MESA SALUD">MIEMBRO DE LA MESA SALUD</option>
+<option value="OTRO">OTRO (especificar en el comentario)</option>
+</select>
+<textarea class="comment-text" placeholder="Escribe tu comentario sobre las fortalezas..."></textarea>
+<button class="btn-save">💾 Guardar Comentario</button>
+<button class="btn-delete">🗑️ Eliminar Seleccionado</button>
+<div class="comments-list"></div>
+</div>
+</div>
+
+<!-- ÁREAS DE MEJORA -->
+<div class="tab-content" id="riesgos">
+<h2>Áreas de Mejora</h2>
+<div class="dimension-list">
+<div class="dimension-item">
+<h4>Pensamiento Crítico</h4>
+<div class="score">3.17</div>
+</div>
+<div class="dimension-item">
+<h4>Manejo de Emociones</h4>
+<div class="score">3.09</div>
+</div>
+<div class="dimension-item">
+<h4>Manejo de Tensiones</h4>
+<div class="score">3.02</div>
+</div>
+</div>
+<div class="chart-container">
+<h3 style="text-align: center; color: #ff6b35; margin-bottom: 20px;">Áreas que Requieren Atención</h3>
+<div class="chart-wrapper"><canvas id="chartRiesgos"></canvas></div>
+</div>
+
+<!-- Caja de comentarios para Áreas de Mejora -->
+<div class="commentary-section comment-single" data-storage-key="comments-riesgos">
+<h3>📝 Añadir Comentario - Áreas de Mejora</h3>
+<label style="display: block; margin: 15px 0 5px; font-weight: bold; color: #333;">Seleccione su función o rol:</label>
+<select class="role-selector" style="width: 100%; padding: 12px; border: 2px solid #ddd; border-radius: 8px; font-size: 14px; margin-bottom: 15px;">
+<option value="">-- Seleccione una opción --</option>
+<option value="TÉCNICO PROMOCIÓN SALUD">TÉCNICO PROMOCIÓN SALUD</option>
+<option value="TÉCNICO PARTICIPACIÓN CIUDADANA E IGUALDAD">TÉCNICO PARTICIPACIÓN CIUDADANA E IGUALDAD</option>
+<option value="TÉCNICO SERVICIOS SOCIALES">TÉCNICO SERVICIOS SOCIALES</option>
+<option value="PROFESORADO 1º ESO">PROFESORADO 1º ESO</option>
+<option value="PROFESORADO 2º ESO">PROFESORADO 2º ESO</option>
+<option value="PROFESORADO 3º ESO">PROFESORADO 3º ESO</option>
+<option value="PROFESORADO 4º ESO">PROFESORADO 4º ESO</option>
+<option value="EDUCADORA FAMILIAR">EDUCADORA FAMILIAR</option>
+<option value="TRABAJADORA SOCIAL EQ. FAMILIAS">TRABAJADORA SOCIAL EQ. FAMILIAS</option>
+<option value="PSICÓLOGA EQ. FAMILIA">PSICÓLOGA EQ. FAMILIA</option>
+<option value="PEDAGOGO EQ. FARO">PEDAGOGO EQ. FARO</option>
+<option value="PSICÓLOGA EQ FARO">PSICÓLOGA EQ FARO</option>
+<option value="TRABAJADORA SOCIAL EQ FARO">TRABAJADORA SOCIAL EQ FARO</option>
+<option value="MIEMBRO DE LA MESA SALUD">MIEMBRO DE LA MESA SALUD</option>
+<option value="OTRO">OTRO (especificar en el comentario)</option>
+</select>
+<textarea class="comment-text" placeholder="Escribe tu comentario sobre las áreas de mejora..."></textarea>
+<button class="btn-save">💾 Guardar Comentario</button>
+<button class="btn-delete">🗑️ Eliminar Seleccionado</button>
+<div class="comments-list"></div>
+</div>
+</div>
+
+<!-- EXPLICACIÓN -->
+<div class="tab-content" id="explicacion">
+<h2>Explicación del Análisis</h2>
+<div class="explicacion-text">
+<h3>📊 Metodología del Estudio</h3>
+<p>Este análisis evalúa 10 dimensiones fundamentales de las <strong>Habilidades para la Vida</strong> en estudiantes de Educación Secundaria Obligatoria (ESO). La evaluación se realizó con 52 estudiantes distribuidos en los cuatro cursos de ESO.</p>
+
+<h3>📈 Interpretación de Puntuaciones</h3>
+<ul>
+<li><strong>4.0 - 5.0:</strong> Nivel Óptimo - La habilidad está muy bien desarrollada</li>
+<li><strong>3.0 - 3.9:</strong> Nivel Adecuado - La habilidad está presente pero puede mejorarse</li>
+<li><strong>2.0 - 2.9:</strong> Nivel Bajo - Requiere atención y desarrollo</li>
+<li><strong>1.0 - 1.9:</strong> Nivel Crítico - Necesita intervención inmediata</li>
+</ul>
+
+<h3>🎯 Dimensiones Evaluadas</h3>
+<ol>
+<li><strong>Autoconocimiento:</strong> Capacidad de reconocer y comprender las propias emociones, fortalezas y debilidades</li>
+<li><strong>Empatía:</strong> Habilidad para comprender y compartir los sentimientos de otros</li>
+<li><strong>Comunicación Asertiva:</strong> Expresar ideas y sentimientos de manera clara y respetuosa</li>
+<li><strong>Relaciones Interpersonales:</strong> Establecer y mantener relaciones saludables</li>
+<li><strong>Toma de Decisiones:</strong> Evaluar opciones y elegir de manera informada</li>
+<li><strong>Solución de Problemas:</strong> Enfrentar y resolver conflictos constructivamente</li>
+<li><strong>Pensamiento Creativo:</strong> Generar ideas innovadoras y pensar fuera de lo convencional</li>
+<li><strong>Pensamiento Crítico:</strong> Analizar información objetivamente y formar juicios razonados</li>
+<li><strong>Manejo de Emociones:</strong> Regular las propias emociones de manera saludable</li>
+<li><strong>Manejo de Tensiones:</strong> Gestionar el estrés y la presión de manera efectiva</li>
+</ol>
+</div>
+
+<!-- Caja de comentarios para Explicación -->
+<div class="commentary-section comment-single" data-storage-key="comments-explicacion">
+<h3>📝 Añadir Comentario - Explicación</h3>
+<label style="display: block; margin: 15px 0 5px; font-weight: bold; color: #333;">Seleccione su función o rol:</label>
+<select class="role-selector" style="width: 100%; padding: 12px; border: 2px solid #ddd; border-radius: 8px; font-size: 14px; margin-bottom: 15px;">
+<option value="">-- Seleccione una opción --</option>
+<option value="TÉCNICO PROMOCIÓN SALUD">TÉCNICO PROMOCIÓN SALUD</option>
+<option value="TÉCNICO PARTICIPACIÓN CIUDADANA E IGUALDAD">TÉCNICO PARTICIPACIÓN CIUDADANA E IGUALDAD</option>
+<option value="TÉCNICO SERVICIOS SOCIALES">TÉCNICO SERVICIOS SOCIALES</option>
+<option value="PROFESORADO 1º ESO">PROFESORADO 1º ESO</option>
+<option value="PROFESORADO 2º ESO">PROFESORADO 2º ESO</option>
+<option value="PROFESORADO 3º ESO">PROFESORADO 3º ESO</option>
+<option value="PROFESORADO 4º ESO">PROFESORADO 4º ESO</option>
+<option value="EDUCADORA FAMILIAR">EDUCADORA FAMILIAR</option>
+<option value="TRABAJADORA SOCIAL EQ. FAMILIAS">TRABAJADORA SOCIAL EQ. FAMILIAS</option>
+<option value="PSICÓLOGA EQ. FAMILIA">PSICÓLOGA EQ. FAMILIA</option>
+<option value="PEDAGOGO EQ. FARO">PEDAGOGO EQ. FARO</option>
+<option value="PSICÓLOGA EQ FARO">PSICÓLOGA EQ FARO</option>
+<option value="TRABAJADORA SOCIAL EQ FARO">TRABAJADORA SOCIAL EQ FARO</option>
+<option value="MIEMBRO DE LA MESA SALUD">MIEMBRO DE LA MESA SALUD</option>
+<option value="OTRO">OTRO (especificar en el comentario)</option>
+</select>
+<textarea class="comment-text" placeholder="Escribe tu comentario sobre la metodología..."></textarea>
+<button class="btn-save">💾 Guardar Comentario</button>
+<button class="btn-delete">🗑️ Eliminar Seleccionado</button>
+<div class="comments-list"></div>
+</div>
+</div>
+
+<!-- RESUMEN -->
+<div class="tab-content" id="resumen">
+<h2>Resumen Ejecutivo</h2>
+<div class="resumen-section">
+<h3>📋 Hallazgos Principales</h3>
+<p>El análisis de 52 estudiantes de ESO revela un desarrollo general adecuado de las habilidades para la vida, con un promedio global de 3.39 sobre 5.</p>
+
+<h3>✅ Fortalezas Destacadas</h3>
+<ul>
+<li><strong>Empatía (3.58):</strong> Los estudiantes muestran buena capacidad para comprender a otros</li>
+<li><strong>Autoconocimiento (3.55):</strong> Nivel adecuado de consciencia sobre sí mismos</li>
+<li><strong>Relaciones Interpersonales (3.41):</strong> Habilidades sociales bien desarrolladas</li>
+</ul>
+
+<h3>⚠️ Áreas de Mejora Prioritarias</h3>
+<ul>
+<li><strong>Manejo de Tensiones (3.02):</strong> Dificultades para gestionar el estrés académico</li>
+<li><strong>Manejo de Emociones (3.09):</strong> Necesidad de fortalecer la regulación emocional</li>
+<li><strong>Pensamiento Crítico (3.17):</strong> Oportunidad de mejorar el análisis reflexivo</li>
+</ul>
+
+<h3>📊 Análisis por Curso</h3>
+<ul>
+<li><strong>1º ESO:</strong> Mejores puntuaciones en Manejo de Emociones (3.59)</li>
+<li><strong>2º ESO:</strong> Grupo más numeroso (25 estudiantes), resultados equilibrados</li>
+<li><strong>3º ESO:</strong> Destaca en Empatía (3.72)</li>
+<li><strong>4º ESO:</strong> Excelente en Relaciones Interpersonales (3.65) pero bajo en Pensamiento Crítico (2.85)</li>
+</ul>
+
+<h3>🎯 Recomendaciones</h3>
+<ol>
+<li><strong>Implementar talleres de gestión del estrés</strong> especialmente para 3º y 4º ESO</li>
+<li><strong>Desarrollar programas de inteligencia emocional</strong> transversales a todos los cursos</li>
+<li><strong>Fortalecer el pensamiento crítico</strong> mediante debates y análisis de casos</li>
+<li><strong>Mantener y potenciar las fortalezas</strong> en empatía y relaciones interpersonales</li>
+<li><strong>Realizar seguimiento trimestral</strong> de las dimensiones más críticas</li>
+</ol>
+</div>
+<button id="btnPdfResumen" style="background: #ff6b35; color: white; padding: 12px 24px; border: none; border-radius: 8px; cursor: pointer; margin-top: 20px;">📄 Generar PDF del Resumen</button>
+
+<!-- Caja de comentarios para Resumen -->
+<div class="commentary-section comment-single" data-storage-key="comments-resumen">
+<h3>📝 Añadir Comentario - Resumen</h3>
+<label style="display: block; margin: 15px 0 5px; font-weight: bold; color: #333;">Seleccione su función o rol:</label>
+<select class="role-selector" style="width: 100%; padding: 12px; border: 2px solid #ddd; border-radius: 8px; font-size: 14px; margin-bottom: 15px;">
+<option value="">-- Seleccione una opción --</option>
+<option value="TÉCNICO PROMOCIÓN SALUD">TÉCNICO PROMOCIÓN SALUD</option>
+<option value="TÉCNICO PARTICIPACIÓN CIUDADANA E IGUALDAD">TÉCNICO PARTICIPACIÓN CIUDADANA E IGUALDAD</option>
+<option value="TÉCNICO SERVICIOS SOCIALES">TÉCNICO SERVICIOS SOCIALES</option>
+<option value="PROFESORADO 1º ESO">PROFESORADO 1º ESO</option>
+<option value="PROFESORADO 2º ESO">PROFESORADO 2º ESO</option>
+<option value="PROFESORADO 3º ESO">PROFESORADO 3º ESO</option>
+<option value="PROFESORADO 4º ESO">PROFESORADO 4º ESO</option>
+<option value="EDUCADORA FAMILIAR">EDUCADORA FAMILIAR</option>
+<option value="TRABAJADORA SOCIAL EQ. FAMILIAS">TRABAJADORA SOCIAL EQ. FAMILIAS</option>
+<option value="PSICÓLOGA EQ. FAMILIA">PSICÓLOGA EQ. FAMILIA</option>
+<option value="PEDAGOGO EQ. FARO">PEDAGOGO EQ. FARO</option>
+<option value="PSICÓLOGA EQ FARO">PSICÓLOGA EQ FARO</option>
+<option value="TRABAJADORA SOCIAL EQ FARO">TRABAJADORA SOCIAL EQ FARO</option>
+<option value="MIEMBRO DE LA MESA SALUD">MIEMBRO DE LA MESA SALUD</option>
+<option value="OTRO">OTRO (especificar en el comentario)</option>
+</select>
+<textarea class="comment-text" placeholder="Escribe tu comentario sobre el resumen..."></textarea>
+<button class="btn-save">💾 Guardar Comentario</button>
+<button class="btn-delete">🗑️ Eliminar Seleccionado</button>
+<div class="comments-list"></div>
+</div>
+</div>
+
+<!-- COMENTARIOS (Vista Global Sincronizada) -->
+<div class="tab-content" id="comentarios">
+<h2>📝 Sistema de Comentarios Sincronizado</h2>
+<div class="explicacion-text">
+<p><strong>Estado de la sincronización con Google Sheets:</strong></p>
+<ul>
+<li>🟢 Los comentarios se guardan automáticamente en Google Sheets</li>
+<li>🔄 Sincronización automática cada 10 segundos</li>
+<li>👥 Todos los usuarios pueden ver los comentarios en tiempo real</li>
+</ul>
+</div>
+
+<!-- Feed de comentarios sincronizados -->
+<div id="comentarios-feed-container">
+<h3>📋 Todos los Comentarios</h3>
+<div class="comentarios-feed" id="comentariosFeed">
+<!-- Los comentarios se cargarán aquí dinámicamente -->
+</div>
+</div>
+</div>
+
+<!-- MUESTRA -->
+<div class="tab-content" id="muestra">
+<h2>Descripción de la Muestra</h2>
+<div class="stats-grid">
+<div class="stat-card"><h3>1º ESO</h3><p>11</p></div>
+<div class="stat-card"><h3>2º ESO</h3><p>25</p></div>
+<div class="stat-card"><h3>3º ESO</h3><p>10</p></div>
+<div class="stat-card"><h3>4º ESO</h3><p>6</p></div>
+</div>
+
+<div class="chart-container">
+<h3>Distribución por Curso</h3>
+<div class="chart-wrapper"><canvas id="chartMuestraCursos"></canvas></div>
+</div>
+
+<div class="chart-container">
+<h3>Distribución por Sexo</h3>
+<div class="chart-wrapper"><canvas id="chartMuestraSexo"></canvas></div>
+</div>
+
+<h3 style="margin-top: 40px;">Estadísticos Descriptivos por Dimensión</h3>
+<p style="text-align:center; margin-top:0; margin-bottom:16px; color:#444;">
+Media, mediana, moda, mínimo, máximo, rango, varianza, desviación estándar, asimetría y curtosis. Incluye el Índice Global.
+</p>
+<div class="table-wrapper stats-table">
+<table>
+<thead>
+<tr>
+<th>Dimensión</th><th>N</th><th>Media</th><th>Mediana</th><th>Moda</th><th>Mín</th><th>Máx</th><th>Rango</th><th>Varianza</th><th>Desv.Est.</th><th>Asimetría</th><th>Curtosis</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Autoconocimiento</td><td>52</td><td>3.553</td><td>3.562</td><td>3.900</td><td>2.250</td><td>4.750</td><td>2.500</td><td>0.336</td><td>0.580</td><td>-0.245</td><td>-0.220</td></tr>
+<tr><td>Empatía</td><td>52</td><td>3.582</td><td>3.500</td><td>3.200</td><td>2.500</td><td>4.500</td><td>2.000</td><td>0.224</td><td>0.473</td><td>-0.032</td><td>-0.627</td></tr>
+<tr><td>Comunicación Asertiva</td><td>52</td><td>3.377</td><td>3.375</td><td>3.400</td><td>2.250</td><td>4.750</td><td>2.500</td><td>0.225</td><td>0.474</td><td>0.027</td><td>0.712</td></tr>
+<tr><td>Relaciones Interpersonales</td><td>52</td><td>3.409</td><td>3.438</td><td>3.900</td><td>1.750</td><td>4.750</td><td>3.000</td><td>0.369</td><td>0.607</td><td>-0.332</td><td>0.307</td></tr>
+<tr><td>Toma de Decisiones</td><td>52</td><td>3.209</td><td>3.062</td><td>3.000</td><td>2.000</td><td>4.500</td><td>2.500</td><td>0.399</td><td>0.631</td><td>0.427</td><td>-0.493</td></tr>
+<tr><td>Solución de Problemas</td><td>52</td><td>3.216</td><td>3.250</td><td>3.000</td><td>1.875</td><td>4.125</td><td>2.250</td><td>0.249</td><td>0.499</td><td>-0.410</td><td>0.107</td></tr>
+<tr><td>Pensamiento Creativo</td><td>52</td><td>3.380</td><td>3.375</td><td>3.400</td><td>2.250</td><td>4.375</td><td>2.125</td><td>0.252</td><td>0.502</td><td>0.090</td><td>-0.161</td></tr>
+<tr><td>Pensamiento Crítico</td><td>52</td><td>3.168</td><td>3.250</td><td>3.500</td><td>2.125</td><td>4.250</td><td>2.125</td><td>0.244</td><td>0.494</td><td>-0.076</td><td>-0.182</td></tr>
+<tr><td>Manejo de Emociones</td><td>52</td><td>3.094</td><td>3.000</td><td>3.200</td><td>2.000</td><td>4.875</td><td>2.875</td><td>0.423</td><td>0.650</td><td>0.432</td><td>-0.256</td></tr>
+<tr><td>Manejo de Tensiones</td><td>52</td><td>3.017</td><td>3.000</td><td>3.100</td><td>2.250</td><td>3.750</td><td>1.500</td><td>0.153</td><td>0.391</td><td>-0.062</td><td>-0.842</td></tr>
+<tr><td>Índice Global</td><td>52</td><td>3.300</td><td>3.250</td><td>3.200</td><td>2.738</td><td>4.062</td><td>1.325</td><td>0.078</td><td>0.280</td><td>0.575</td><td>0.129</td></tr>
+</tbody>
+</table>
+</div>
+
+<!-- Caja de comentarios para Muestra -->
+<div class="commentary-section comment-single" data-storage-key="comments-muestra">
+<h3>📝 Añadir Comentario - Muestra</h3>
+<label style="display: block; margin: 15px 0 5px; font-weight: bold; color: #333;">Seleccione su función o rol:</label>
+<select class="role-selector" style="width: 100%; padding: 12px; border: 2px solid #ddd; border-radius: 8px; font-size: 14px; margin-bottom: 15px;">
+<option value="">-- Seleccione una opción --</option>
+<option value="TÉCNICO PROMOCIÓN SALUD">TÉCNICO PROMOCIÓN SALUD</option>
+<option value="TÉCNICO PARTICIPACIÓN CIUDADANA E IGUALDAD">TÉCNICO PARTICIPACIÓN CIUDADANA E IGUALDAD</option>
+<option value="TÉCNICO SERVICIOS SOCIALES">TÉCNICO SERVICIOS SOCIALES</option>
+<option value="PROFESORADO 1º ESO">PROFESORADO 1º ESO</option>
+<option value="PROFESORADO 2º ESO">PROFESORADO 2º ESO</option>
+<option value="PROFESORADO 3º ESO">PROFESORADO 3º ESO</option>
+<option value="PROFESORADO 4º ESO">PROFESORADO 4º ESO</option>
+<option value="EDUCADORA FAMILIAR">EDUCADORA FAMILIAR</option>
+<option value="TRABAJADORA SOCIAL EQ. FAMILIAS">TRABAJADORA SOCIAL EQ. FAMILIAS</option>
+<option value="PSICÓLOGA EQ. FAMILIA">PSICÓLOGA EQ. FAMILIA</option>
+<option value="PEDAGOGO EQ. FARO">PEDAGOGO EQ. FARO</option>
+<option value="PSICÓLOGA EQ FARO">PSICÓLOGA EQ FARO</option>
+<option value="TRABAJADORA SOCIAL EQ FARO">TRABAJADORA SOCIAL EQ FARO</option>
+<option value="MIEMBRO DE LA MESA SALUD">MIEMBRO DE LA MESA SALUD</option>
+<option value="OTRO">OTRO (especificar en el comentario)</option>
+</select>
+<textarea class="comment-text" placeholder="Escribe tu comentario sobre la muestra..."></textarea>
+<button class="btn-save">💾 Guardar Comentario</button>
+<button class="btn-delete">🗑️ Eliminar Seleccionado</button>
+<div class="comments-list"></div>
+</div>
+</div>
+
+<!-- DIFERENCIAS POR SEXO -->
+<div class="tab-content" id="sexo">
+<h2>Diferencias por Sexo</h2>
+<div class="stats-grid">
+<div class="stat-card"><h3>Varones</h3><p>31</p></div>
+<div class="stat-card"><h3>Mujeres</h3><p>21</p></div>
+</div>
+<div class="chart-container">
+<h3>Comparación de Dimensiones por Sexo</h3>
+<div class="chart-wrapper"><canvas id="chartSexo"></canvas></div>
+</div>
+<h3 style="margin-top: 30px;">Mayores Diferencias Encontradas</h3>
+<div class="dimension-list" id="sexo-highlights"></div>
+
+<!-- Caja de comentarios para Sexo -->
+<div class="commentary-section comment-single" data-storage-key="comments-sexo">
+<h3>📝 Añadir Comentario - Diferencias por Sexo</h3>
+<label style="display: block; margin: 15px 0 5px; font-weight: bold; color: #333;">Seleccione su función o rol:</label>
+<select class="role-selector" style="width: 100%; padding: 12px; border: 2px solid #ddd; border-radius: 8px; font-size: 14px; margin-bottom: 15px;">
+<option value="">-- Seleccione una opción --</option>
+<option value="TÉCNICO PROMOCIÓN SALUD">TÉCNICO PROMOCIÓN SALUD</option>
+<option value="TÉCNICO PARTICIPACIÓN CIUDADANA E IGUALDAD">TÉCNICO PARTICIPACIÓN CIUDADANA E IGUALDAD</option>
+<option value="TÉCNICO SERVICIOS SOCIALES">TÉCNICO SERVICIOS SOCIALES</option>
+<option value="PROFESORADO 1º ESO">PROFESORADO 1º ESO</option>
+<option value="PROFESORADO 2º ESO">PROFESORADO 2º ESO</option>
+<option value="PROFESORADO 3º ESO">PROFESORADO 3º ESO</option>
+<option value="PROFESORADO 4º ESO">PROFESORADO 4º ESO</option>
+<option value="EDUCADORA FAMILIAR">EDUCADORA FAMILIAR</option>
+<option value="TRABAJADORA SOCIAL EQ. FAMILIAS">TRABAJADORA SOCIAL EQ. FAMILIAS</option>
+<option value="PSICÓLOGA EQ. FAMILIA">PSICÓLOGA EQ. FAMILIA</option>
+<option value="PEDAGOGO EQ. FARO">PEDAGOGO EQ. FARO</option>
+<option value="PSICÓLOGA EQ FARO">PSICÓLOGA EQ FARO</option>
+<option value="TRABAJADORA SOCIAL EQ FARO">TRABAJADORA SOCIAL EQ FARO</option>
+<option value="MIEMBRO DE LA MESA SALUD">MIEMBRO DE LA MESA SALUD</option>
+<option value="OTRO">OTRO (especificar en el comentario)</option>
+</select>
+<textarea class="comment-text" placeholder="Escribe tu comentario sobre las diferencias por sexo..."></textarea>
+<button class="btn-save">💾 Guardar Comentario</button>
+<button class="btn-delete">🗑️ Eliminar Seleccionado</button>
+<div class="comments-list"></div>
+</div>
+</div>
+
+</div>
+
+<!-- SCRIPTS -->
+<script>
+// =====================================
+// CONFIGURACIÓN DE GOOGLE SHEETS
+// =====================================
+// ✅ SINCRONIZACIÓN CON SHEETS ACTIVADA
+// 
+// Los comentarios se guardan automáticamente en Google Sheets
+// URL del Apps Script configurada y funcional
+// 
+// HOJA DE CÁLCULO: 
+// ID: 1bHX24FyBkOSl0IZEckq45VfA64oKZgxp5TYvtWiJoGQ
+// Nombre de la hoja: "Comentarios"
+
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw0-TrKu-6eXhjKBpB-eJ2VxpAbu2abey3N1T4XagbVzgWBT1yXthtc2DfMmb-pZfhO/exec';
+const ENABLE_SHEETS_SYNC = true;  // ✅ ACTIVADO
+
+// =====================================
+// DATOS DEL DASHBOARD ORIGINAL
+// =====================================
+const sampleStats = {
+  "N_total": 52, 
+  "sex_counts": {"Varón": 31, "Mujer": 21}, 
+  "curso_counts": {"1º ESO": 11, "2º ESO": 25, "3º ESO": 10, "4º ESO": 6}, 
+  "edad_stats": {"count": 52.0, "mean": 13.79, "std": 1.29, "min": 12.0, "25%": 13.0, "50%": 14.0, "75%": 14.25, "max": 17.0}
+};
+
+const sexDiffData = {
+  "means_by_sex": {
+    "Autoconocimiento": {"Mujer": 3.5, "Varón": 3.589}, 
+    "Empatía": {"Mujer": 3.667, "Varón": 3.524}, 
+    "Comunicación Asertiva": {"Mujer": 3.452, "Varón": 3.327}, 
+    "Relaciones Interpersonales": {"Mujer": 3.613, "Varón": 3.27}, 
+    "Toma de Decisiones": {"Mujer": 3.405, "Varón": 3.077}, 
+    "Solución de Problemas": {"Mujer": 3.238, "Varón": 3.202}, 
+    "Pensamiento Creativo": {"Mujer": 3.571, "Varón": 3.25}, 
+    "Pensamiento Crítico": {"Mujer": 3.232, "Varón": 3.125}, 
+    "Manejo de Emociones": {"Mujer": 3.262, "Varón": 2.98}, 
+    "Manejo de Tensiones": {"Mujer": 2.94, "Varón": 3.069}
+  }, 
+  "diffs": {
+    "Autoconocimiento": 0.089, "Empatía": 0.143, "Comunicación Asertiva": 0.125, 
+    "Relaciones Interpersonales": 0.343, "Toma de Decisiones": 0.328, 
+    "Solución de Problemas": 0.036, "Pensamiento Creativo": 0.321, 
+    "Pensamiento Crítico": 0.107, "Manejo de Emociones": 0.282, "Manejo de Tensiones": 0.129
+  }, 
+  "top_diffs": [
+    ["Relaciones Interpersonales", 0.343], 
+    ["Toma de Decisiones", 0.328], 
+    ["Pensamiento Creativo", 0.321]
+  ]
+};
+
+const datosGraficos = {
+  "general": {"Autoconocimiento": 3.5528846153846154, "Empatía": 3.581730769230769, "Comunicación Asertiva": 3.3774038461538463, "Relaciones Interpersonales": 3.4086538461538463, "Toma de Decisiones": 3.2091346153846154, "Solución de Problemas": 3.2163461538461537, "Pensamiento Creativo": 3.3798076923076925, "Pensamiento Crítico": 3.168269230769231, "Manejo de Emociones": 3.09375, "Manejo de Tensiones": 3.016826923076923}, 
+  "E12": {"Autoconocimiento": 3.671875, "Empatía": 3.640625, "Comunicación Asertiva": 3.40625, "Relaciones Interpersonales": 3.375, "Toma de Decisiones": 3.234375, "Solución de Problemas": 3.34375, "Pensamiento Creativo": 3.328125, "Pensamiento Crítico": 3.09375, "Manejo de Emociones": 3.59375, "Manejo de Tensiones": 3.015625}, 
+  "E13": {"Autoconocimiento": 3.5703125, "Empatía": 3.515625, "Comunicación Asertiva": 3.3203125, "Relaciones Interpersonales": 3.3828125, "Toma de Decisiones": 3.3125, "Solución de Problemas": 3.125, "Pensamiento Creativo": 3.4609375, "Pensamiento Crítico": 3.1640625, "Manejo de Emociones": 3.1875, "Manejo de Tensiones": 3.0078125}, 
+  "E14": {"Autoconocimiento": 3.5833333333333335, "Empatía": 3.716666666666667, "Comunicación Asertiva": 3.5083333333333333, "Relaciones Interpersonales": 3.4, "Toma de Decisiones": 3.1166666666666667, "Solución de Problemas": 3.191666666666667, "Pensamiento Creativo": 3.3833333333333333, "Pensamiento Crítico": 3.2916666666666665, "Manejo de Emociones": 3.033333333333333, "Manejo de Tensiones": 3.0416666666666665}, 
+  "E15": {"Autoconocimiento": 3.5625, "Empatía": 3.5416666666666665, "Comunicación Asertiva": 3.3541666666666665, "Relaciones Interpersonales": 3.6458333333333335, "Toma de Decisiones": 3.1875, "Solución de Problemas": 3.3541666666666665, "Pensamiento Creativo": 3.3541666666666665, "Pensamiento Crítico": 2.8541666666666665, "Manejo de Emociones": 3.0, "Manejo de Tensiones": 2.9583333333333335}, 
+  "fortalezas": {"Empatía": 3.581730769230769, "Autoconocimiento": 3.5528846153846154, "Relaciones Interpersonales": 3.4086538461538463}, 
+  "riesgos": {"Pensamiento Crítico": 3.168269230769231, "Manejo de Emociones": 3.09375, "Manejo de Tensiones": 3.016826923076923}
+};
+
+// =====================================
+// SISTEMA DE SINCRONIZACIÓN CON SHEETS
+// =====================================
+class CommentSync {
+  constructor() {
+    this.lastSync = null;
+    this.syncInterval = 10000; // 10 segundos
+    this.isOnline = true;
+    this.firstSyncDone = false;
+  }
+
+  async saveToSheets(comment) {
+    // Si la sincronización con Sheets está deshabilitada, solo guardar localmente
+    if (!ENABLE_SHEETS_SYNC || !APPS_SCRIPT_URL) {
+      console.log('💾 Comentario guardado localmente (sin sincronización con Sheets)');
+      return true;
+    }
+    
+    const payload = {
+      tab: comment.tab || 'general',
+      role: comment.role || 'Usuario',
+      text: comment.text,
+      url: window.location.href,
+      userAgent: navigator.userAgent,
+      timestamp: comment.timestamp || new Date().toISOString()
+    };
+
+    try {
+      const url = APPS_SCRIPT_URL + 
+        '?mode=add&payload=' + encodeURIComponent(JSON.stringify(payload)) + 
+        '&_t=' + Date.now();
+      
+      const response = await fetch(url, { 
+        method: 'GET', 
+        cache: 'no-store' 
+      });
+      
+      if (!response.ok) throw new Error('Error en respuesta');
+      
+      const text = await response.text();
+      let result;
+      try {
+        result = JSON.parse(text);
+      } catch {
+        if (response.ok) result = { ok: true };
+        else throw new Error('Respuesta no válida');
+      }
+      
+      return result.ok === true;
+    } catch (error) {
+      console.error('Error guardando en Sheets:', error);
+      return false;
+    }
+  }
+
+  async loadFromSheets() {
+    // Si la sincronización con Sheets está deshabilitada, retornar array vacío
+    if (!ENABLE_SHEETS_SYNC || !APPS_SCRIPT_URL) {
+      return [];
+    }
+    
+    try {
+      const url = APPS_SCRIPT_URL + '?_t=' + Date.now();
+      const response = await fetch(url, { 
+        method: 'GET', 
+        cache: 'no-store' 
+      });
+      
+      if (!response.ok) throw new Error('Error en respuesta');
+      
+      const text = await response.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch (e) {
+        console.error('Error parseando respuesta:', text);
+        return [];
+      }
+      
+      return Array.isArray(data) ? data : [];
+    } catch (error) {
+      console.error('Error cargando de Sheets:', error);
+      return [];
+    }
+  }
+
+  async syncComments() {
+    // Si está deshabilitado, actualizar estado y salir
+    if (!ENABLE_SHEETS_SYNC || !APPS_SCRIPT_URL) {
+      this.updateStatus('synced', '💾 Modo Local - Sin sincronización con Sheets');
+      
+      // Cargar comentarios locales de todas las pestañas
+      const tabs = ['general', 'cursos', 'fortalezas', 'riesgos', 'explicacion', 'resumen', 'muestra', 'sexo'];
+      tabs.forEach(tab => {
+        const storageKey = `comments-${tab}`;
+        const comments = JSON.parse(localStorage.getItem(storageKey) || '[]');
+        this.updateCommentsList(tab, comments);
+      });
+      
+      return true;
+    }
+    
+    this.updateStatus('syncing', 'Sincronizando...');
+    
+    try {
+      const sheetsComments = await this.loadFromSheets();
+      
+      if (!this.firstSyncDone && sheetsComments.length > 0) {
+        this.firstSyncDone = true;
+        console.log(`✅ ${sheetsComments.length} comentarios sincronizados desde Google Sheets`);
+      }
+      
+      this.mergeAndDisplayComments(sheetsComments);
+      await this.uploadPendingComments();
+      
+      this.lastSync = new Date();
+      this.updateStatus('synced', '✅ Sincronizado con Google Sheets');
+      
+      return true;
+    } catch (error) {
+      console.error('Error en sincronización:', error);
+      this.updateStatus('error', '❌ Error de conexión con Google Sheets');
+      return false;
+    }
+  }
+
+  mergeAndDisplayComments(sheetsComments) {
+    const tabs = ['general', 'cursos', 'fortalezas', 'riesgos', 'explicacion', 'resumen', 'muestra', 'sexo'];
+    
+    tabs.forEach(tab => {
+      const storageKey = `comments-${tab}`;
+      const localComments = JSON.parse(localStorage.getItem(storageKey) || '[]');
+      
+      const tabSheetsComments = sheetsComments
+        .filter(c => c.tab === tab || (!c.tab && tab === 'general'))
+        .map(c => ({
+          role: c.rol || 'Usuario',
+          text: c.comentario || '',
+          timestamp: c.fechaCliente || c.fechaServidor || new Date().toISOString(),
+          fromSheets: true
+        }));
+      
+      const merged = this.deduplicateComments([...tabSheetsComments, ...localComments]);
+      
+      localStorage.setItem(storageKey, JSON.stringify(merged));
+      this.updateCommentsList(tab, merged);
+    });
+    
+    this.updateAllCommentsView(sheetsComments);
+  }
+
+  deduplicateComments(comments) {
+    const seen = new Set();
+    return comments.filter(c => {
+      const key = `${c.text}_${c.timestamp}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
+
+  async uploadPendingComments() {
+    const tabs = ['general', 'cursos', 'fortalezas', 'riesgos', 'explicacion', 'resumen', 'muestra', 'sexo'];
+    
+    for (const tab of tabs) {
+      const storageKey = `comments-${tab}`;
+      const comments = JSON.parse(localStorage.getItem(storageKey) || '[]');
+      
+      for (const comment of comments) {
+        if (!comment.fromSheets && !comment.synced) {
+          const success = await this.saveToSheets({ ...comment, tab });
+          if (success) {
+            comment.synced = true;
+          }
+        }
+      }
+      
+      localStorage.setItem(storageKey, JSON.stringify(comments));
+    }
+  }
+
+  updateCommentsList(tab, comments) {
+    const block = document.querySelector(`.comment-single[data-storage-key="comments-${tab}"]`);
+    if (!block) return;
+    
+    const list = block.querySelector('.comments-list');
+    if (!list) return;
+    
+    list.innerHTML = '';
+    comments.forEach((c, idx) => {
+      const div = document.createElement('div');
+      div.className = 'comment-item' + (c.fromSheets ? '' : ' local-only');
+      div.onclick = () => this.selectComment(tab, idx);
+      div.innerHTML = `
+        <div class="sync-indicator" title="${c.fromSheets ? 'Sincronizado' : 'Local'}"></div>
+        <div class="role">${c.role}</div>
+        <div class="timestamp">${c.timestamp}</div>
+        <div class="text">${c.text}</div>
+      `;
+      list.appendChild(div);
+    });
+  }
+
+  updateAllCommentsView(sheetsComments) {
+    const container = document.getElementById('comentariosFeed');
+    if (!container) return;
+    
+    container.innerHTML = '';
+    
+    if (sheetsComments.length === 0) {
+      container.innerHTML = '<p class="comentarios-empty">No hay comentarios sincronizados aún.</p>';
+      return;
+    }
+    
+    sheetsComments.reverse().forEach(c => {
+      const div = document.createElement('div');
+      div.className = 'comentario-item';
+      div.innerHTML = `
+        <div class="meta">
+          <span class="meta-chip">📂 ${c.tab || 'general'}</span>
+          <span class="meta-chip">👤 ${c.rol || 'Usuario'}</span>
+          <span class="meta-time">🕐 ${c.fechaCliente || c.fechaServidor || ''}</span>
+        </div>
+        <p class="texto">${c.comentario || ''}</p>
+      `;
+      container.appendChild(div);
+    });
+  }
+
+  selectComment(tab, idx) {
+    const block = document.querySelector(`.comment-single[data-storage-key="comments-${tab}"]`);
+    if (!block) return;
+    
+    const items = block.querySelectorAll('.comment-item');
+    items.forEach((item, i) => {
+      item.classList.toggle('selected', i === idx);
+    });
+    
+    block.setAttribute('data-selected-index', idx);
+  }
+
+  updateStatus(state, text) {
+    const statusEl = document.getElementById('syncStatus');
+    const statusText = document.getElementById('syncStatusText');
+    
+    if (statusEl && statusText) {
+      statusEl.className = `sync-status ${state}`;
+      statusText.textContent = text;
+      
+      if (state === 'synced') {
+        statusEl.innerHTML = `<span>✅</span><span>${text}</span>`;
+      } else if (state === 'syncing') {
+        statusEl.innerHTML = `<span class="spinner"></span><span>${text}</span>`;
+      } else if (state === 'error') {
+        statusEl.innerHTML = `<span>❌</span><span>${text}</span>`;
+      }
+    }
+  }
+
+  startAutoSync() {
+    this.syncComments();
+    setInterval(() => {
+      this.syncComments();
+    }, this.syncInterval);
+  }
+}
+
+// =====================================
+// FUNCIONES DEL DASHBOARD
+// =====================================
+let syncManager;
+
+// Roles por pestaña
+const tabRoles = {
+  'general': 'ANALISTA GENERAL',
+  'cursos': 'COORDINADOR ACADÉMICO',
+  'fortalezas': 'PSICÓLOGO EDUCATIVO',
+  'riesgos': 'ORIENTADOR',
+  'explicacion': 'METODÓLOGO',
+  'resumen': 'DIRECTOR',
+  'muestra': 'ESTADÍSTICO',
+  'sexo': 'ESPECIALISTA EN GÉNERO'
+};
+
+function openTab(evt, tabName) {
+  const tabContents = document.getElementsByClassName("tab-content");
+  for (let i = 0; i < tabContents.length; i++) {
+    tabContents[i].classList.remove("active");
+  }
+  const tabs = document.getElementsByClassName("tab");
+  for (let i = 0; i < tabs.length; i++) {
+    tabs[i].classList.remove("active");
+  }
+  document.getElementById(tabName).classList.add("active");
+  evt.currentTarget.classList.add("active");
+  
+  // Si cambiamos a comentarios, refrescar
+  if (tabName === 'comentarios') {
+    syncManager.syncComments();
+  }
+}
+
+function cambiarCurso(curso) {
+  const cursoContents = document.getElementsByClassName("curso-content");
+  for (let i = 0; i < cursoContents.length; i++) {
+    cursoContents[i].classList.remove("active");
+  }
+  document.getElementById("curso-" + curso).classList.add("active");
+}
+
+function createChart(canvasId, data, title) {
+  const ctx = document.getElementById(canvasId).getContext('2d');
+  const colors = [
+    'rgba(255, 107, 53, 0.8)','rgba(247, 147, 30, 0.8)','rgba(255, 154, 86, 0.8)',
+    'rgba(255, 193, 7, 0.8)','rgba(76, 175, 80, 0.8)','rgba(33, 150, 243, 0.8)',
+    'rgba(156, 39, 176, 0.8)','rgba(233, 30, 99, 0.8)','rgba(0, 188, 212, 0.8)','rgba(255, 87, 34, 0.8)'
+  ];
+  
+  new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: Object.keys(data),
+      datasets: [{
+        label: title,
+        data: Object.values(data),
+        backgroundColor: colors,
+        borderColor: '#fff',
+        borderWidth: 2
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: true,
+      plugins: {
+        legend: { 
+          display: true, 
+          position: 'bottom',
+          labels: { padding: 15, font: { size: 12 } }
+        },
+        tooltip: {
+          callbacks: {
+            label: function(context) {
+              const label = context.label || '';
+              const val = context.parsed;
+              return label + ': ' + val.toFixed(2);
+            }
+          }
+        }
+      }
+    }
+  });
+}
+
+function createBarChart(canvasId, labels, datasets) {
+  const ctx = document.getElementById(canvasId).getContext('2d');
+  return new Chart(ctx, {
+    type: 'bar',
+    data: { labels, datasets },
+    options: { 
+      responsive: true, 
+      plugins: { legend: { position: 'bottom' } }, 
+      scales: { y: { beginAtZero: true } } 
+    }
+  });
+}
+
+function renderMuestra() {
+  // Cursos
+  const labelsCursos = Object.keys(sampleStats.curso_counts);
+  const dataCursos = Object.values(sampleStats.curso_counts);
+  createBarChart('chartMuestraCursos', labelsCursos, [
+    { label: 'Nº Alumnos', data: dataCursos, backgroundColor: 'rgba(255, 107, 53, 0.8)' }
+  ]);
+
+  // Sexo
+  const labelsSexo = Object.keys(sampleStats.sex_counts);
+  const dataSexo = Object.values(sampleStats.sex_counts);
+  createBarChart('chartMuestraSexo', labelsSexo, [
+    { label: 'Nº Alumnos', data: dataSexo, backgroundColor: 'rgba(247, 147, 30, 0.8)' }
+  ]);
+}
+
+function renderSexoDiff() {
+  const dims = Object.keys(sexDiffData.means_by_sex);
+  const varon = dims.map(d => sexDiffData.means_by_sex[d]['Varón'] ?? null);
+  const mujer = dims.map(d => sexDiffData.means_by_sex[d]['Mujer'] ?? null);
+  
+  const ctx = document.getElementById('chartSexo').getContext('2d');
+  new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: dims,
+      datasets: [
+        { label: 'Varón', data: varon, backgroundColor: 'rgba(33, 150, 243, 0.8)' },
+        { label: 'Mujer', data: mujer, backgroundColor: 'rgba(233, 30, 99, 0.8)' }
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { position: 'bottom' } },
+      scales: { y: { beginAtZero: true, max: 5 } }
+    }
+  });
+
+  // Highlights
+  const cont = document.getElementById('sexo-highlights');
+  cont.innerHTML = '';
+  const top = sexDiffData.top_diffs;
+  top.forEach(([dim, diff]) => {
+    const div = document.createElement('div');
+    div.className = 'dimension-item';
+    div.innerHTML = `<h4>${dim}</h4><div class="score">Diferencia: ${diff.toFixed(3)}</div>`;
+    cont.appendChild(div);
+  });
+}
+
+// Inicializar bloques de comentarios
+function initCommentBlocks() {
+  document.querySelectorAll('.comment-single').forEach(block => {
+    const storageKey = block.getAttribute('data-storage-key');
+    const tab = storageKey.replace('comments-', '');
+    const roleSelector = block.querySelector('.role-selector');
+    const textArea = block.querySelector('.comment-text');
+    const btnSave = block.querySelector('.btn-save');
+    const btnDelete = block.querySelector('.btn-delete');
+    const list = block.querySelector('.comments-list');
+    
+    // Guardar comentario
+    btnSave.onclick = async () => {
+      // Validar que se haya seleccionado una función
+      if (!roleSelector || !roleSelector.value) {
+        alert('Por favor seleccione su función o rol');
+        roleSelector.focus();
+        return;
+      }
+      
+      if (!textArea.value.trim()) {
+        alert('Por favor escribe un comentario');
+        return;
+      }
+      
+      const comment = {
+        role: roleSelector.value,
+        text: textArea.value.trim(),
+        timestamp: new Date().toLocaleString('es-ES'),
+        synced: ENABLE_SHEETS_SYNC
+      };
+      
+      // Guardar localmente
+      const comments = JSON.parse(localStorage.getItem(storageKey) || '[]');
+      comments.push(comment);
+      localStorage.setItem(storageKey, JSON.stringify(comments));
+      
+      // Limpiar textarea y selector
+      textArea.value = '';
+      roleSelector.value = '';
+      
+      // Actualizar lista
+      syncManager.updateCommentsList(tab, comments);
+      
+      // Intentar enviar a Google Sheets solo si está habilitado
+      btnSave.disabled = true;
+      btnSave.textContent = '⏳ Guardando...';
+      
+      if (ENABLE_SHEETS_SYNC && APPS_SCRIPT_URL) {
+        const success = await syncManager.saveToSheets({ ...comment, tab });
+        
+        if (success) {
+          comment.synced = true;
+          localStorage.setItem(storageKey, JSON.stringify(comments));
+          syncManager.updateCommentsList(tab, comments);
+          btnSave.textContent = '✅ Guardado';
+          
+          setTimeout(() => {
+            syncManager.syncComments();
+          }, 1000);
+        } else {
+          btnSave.textContent = '⚠️ Guardado local';
+        }
+      } else {
+        // Modo local - éxito inmediato
+        btnSave.textContent = '✅ Guardado localmente';
+      }
+      
+      setTimeout(() => {
+        btnSave.disabled = false;
+        btnSave.textContent = '💾 Guardar Comentario';
+      }, 2000);
+    };
+    
+    // Eliminar comentario
+    btnDelete.onclick = () => {
+      const selectedIndex = parseInt(block.getAttribute('data-selected-index') || '-1');
+      if (selectedIndex === -1) {
+        alert('Selecciona un comentario para eliminar');
+        return;
+      }
+      
+      if (!confirm('¿Eliminar el comentario seleccionado? (Solo se eliminará localmente)')) return;
+      
+      const comments = JSON.parse(localStorage.getItem(storageKey) || '[]');
+      comments.splice(selectedIndex, 1);
+      localStorage.setItem(storageKey, JSON.stringify(comments));
+      
+      block.setAttribute('data-selected-index', '-1');
+      syncManager.updateCommentsList(tab, comments);
+    };
+    
+    // Cargar comentarios iniciales
+    const comments = JSON.parse(localStorage.getItem(storageKey) || '[]');
+    syncManager.updateCommentsList(tab, comments);
+  });
+}
+
+// Función para exportar comentarios a Word
+function exportarComentariosAWord() {
+  let contenido = 'REGISTRO DE COMENTARIOS Y SUGERENCIAS\n';
+  contenido += 'Dashboard Habilidades para la Vida - ESO\n';
+  contenido += '='.repeat(80) + '\n\n';
+  contenido += `Fecha de exportación: ${new Date().toLocaleString('es-ES')}\n\n`;
+  contenido += '='.repeat(80) + '\n\n';
+  
+  let totalComentarios = 0;
+  const pestanas = ['general', 'cursos', 'fortalezas', 'riesgos', 'explicacion', 'resumen', 'muestra', 'sexo'];
+  const nombresPestanas = {
+    'general': 'Análisis General',
+    'cursos': 'Por Curso',
+    'fortalezas': 'Fortalezas',
+    'riesgos': 'Áreas de Mejora',
+    'explicacion': 'Explicación',
+    'resumen': 'Resumen',
+    'muestra': 'Muestra',
+    'sexo': 'Diferencias por Sexo'
+  };
+  
+  pestanas.forEach(tab => {
+    const storageKey = `comments-${tab}`;
+    const comments = JSON.parse(localStorage.getItem(storageKey) || '[]');
+    
+    if (comments.length > 0) {
+      contenido += `\n${'='.repeat(80)}\n`;
+      contenido += `PESTAÑA: ${nombresPestanas[tab].toUpperCase()}\n`;
+      contenido += `${'='.repeat(80)}\n\n`;
+      
+      comments.forEach((com, index) => {
+        totalComentarios++;
+        contenido += `COMENTARIO #${totalComentarios}\n`;
+        contenido += `${'-'.repeat(80)}\n`;
+        contenido += `Función/Rol: ${com.role}\n`;
+        contenido += `Fecha: ${com.timestamp}\n`;
+        contenido += `Estado: ${com.synced ? 'Sincronizado' : 'Local'}\n\n`;
+        contenido += `Comentario:\n${com.text}\n\n`;
+        contenido += `${'='.repeat(80)}\n\n`;
+      });
+    }
+  });
+  
+  if (totalComentarios === 0) {
+    alert('No hay comentarios para exportar');
+    return;
+  }
+  
+  contenido += `\n\nTOTAL DE COMENTARIOS: ${totalComentarios}\n`;
+  contenido += `${'='.repeat(80)}\n`;
+  
+  // Crear y descargar el archivo
+  const blob = new Blob([contenido], { type: 'application/msword' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `comentarios-dashboard-${new Date().toISOString().split('T')[0]}.doc`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  
+  alert(`✅ Archivo descargado con ${totalComentarios} comentarios`);
+}
+
+// PDF del Resumen
+document.addEventListener('click', (e) => {
+  if (e.target && e.target.id === 'btnPdfResumen') {
+    window.print();
+  }
+});
+
+// =====================================
+// INICIALIZACIÓN
+// =====================================
+window.onload = function() {
+  // Crear gráficos
+  createChart('chartGeneral', datosGraficos.general, 'Promedio General');
+  createChart('chartE12', datosGraficos.E12, '1º ESO');
+  createChart('chartE13', datosGraficos.E13, '2º ESO');
+  createChart('chartE14', datosGraficos.E14, '3º ESO');
+  createChart('chartE15', datosGraficos.E15, '4º ESO');
+  createChart('chartFortalezas', datosGraficos.fortalezas, 'Fortalezas');
+  createChart('chartRiesgos', datosGraficos.riesgos, 'Áreas de Mejora');
+  
+  // Render pestañas adicionales
+  renderMuestra();
+  renderSexoDiff();
+  
+  // Inicializar sincronización
+  syncManager = new CommentSync();
+  initCommentBlocks();
+  syncManager.startAutoSync();
+  
+  // Sincronización cuando la pestaña vuelve a estar activa
+  document.addEventListener('visibilitychange', function() {
+    if (!document.hidden) {
+      syncManager.syncComments();
+    }
+  });
+  
+  // Sincronización al hacer cambios
+  window.addEventListener('storage', function(e) {
+    if (e.key && e.key.startsWith('comments-')) {
+      syncManager.syncComments();
+    }
+  });
+  
+  const modoSistema = ENABLE_SHEETS_SYNC ? 'sincronización a Google Sheets activa' : 'modo local (sin sincronización)';
+  console.log(`✅ Dashboard cargado en ${modoSistema}`);
+};
+
+// Prevenir pérdida de datos
+window.addEventListener('beforeunload', function(e) {
+  const hasUnsavedComments = Array.from(document.querySelectorAll('.comment-text'))
+    .some(textarea => textarea.value.trim() !== '');
+  
+  if (hasUnsavedComments) {
+    e.preventDefault();
+    e.returnValue = '¿Estás seguro? Tienes comentarios sin guardar.';
+  }
+});
+</script>
+
+</body>
+</html>
